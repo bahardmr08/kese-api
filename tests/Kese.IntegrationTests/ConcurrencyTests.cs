@@ -13,7 +13,7 @@ public sealed class ConcurrencyTests : IDisposable
     [Fact]
     public async Task Two_withdrawals_that_read_the_same_balance_cannot_both_succeed()
     {
-        var walletId = await _database.CreateWalletAsync(100m);
+        var (walletId, _) = await _database.CreateWalletAsync(100m);
         var now = DateTime.UtcNow;
 
         // Both requests see a balance of 100, so both think 80 is fine.
@@ -39,7 +39,7 @@ public sealed class ConcurrencyTests : IDisposable
     [Fact]
     public async Task Concurrent_deposits_never_lose_money_and_a_retry_succeeds()
     {
-        var walletId = await _database.CreateWalletAsync(100m);
+        var (walletId, userId) = await _database.CreateWalletAsync(100m);
         var now = DateTime.UtcNow;
 
         await using var requestA = _database.CreateContext();
@@ -60,7 +60,7 @@ public sealed class ConcurrencyTests : IDisposable
         // Nothing of B was saved, so the client can simply retry.
         await using var retry = _database.CreateContext();
         await TestDatabase.WalletService(retry)
-            .DepositAsync(walletId, new AmountRequest { Amount = 50m }, CancellationToken.None);
+            .DepositAsync(userId, walletId, new AmountRequest { Amount = 50m }, CancellationToken.None);
 
         Assert.Equal(200m, await _database.BalanceOfAsync(walletId));
     }

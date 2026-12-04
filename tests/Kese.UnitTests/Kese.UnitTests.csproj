@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kese.Domain\Kese.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Kese.Infrastructure\Kese.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

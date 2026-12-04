@@ -11,7 +11,7 @@ public class TransferTests
 
     private static Wallet WalletWith(decimal balance, Currency currency = Currency.TRY)
     {
-        var wallet = new Wallet("Owner", currency, Now);
+        var wallet = new Wallet(Guid.NewGuid(), "Owner", currency, Now);
         if (balance > 0)
             wallet.Deposit(balance, Now);
         return wallet;
@@ -124,6 +124,19 @@ public class TransferTests
         Assert.Throws<DomainException>(() => Transfer.Execute(from, to, 1.005m, Key, Now));
         Assert.Equal(100m, from.Balance);
         Assert.Equal(0m, to.Balance);
+    }
+
+    [Fact]
+    public void Transfer_belongs_to_the_owner_of_the_source_wallet()
+    {
+        var from = WalletWith(100m);
+        var to = WalletWith(0m);
+
+        var transfer = Transfer.Execute(from, to, 10m, Key, Now).Transfer;
+
+        // Idempotency keys are scoped by this id, so it must be the sender's.
+        Assert.Equal(from.UserId, transfer.UserId);
+        Assert.NotEqual(to.UserId, transfer.UserId);
     }
 
     [Fact]

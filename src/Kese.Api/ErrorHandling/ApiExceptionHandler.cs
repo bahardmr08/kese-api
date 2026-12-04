@@ -17,6 +17,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetailsSer
         (int Status, string Title)? mapping = exception switch
         {
             DomainException => (StatusCodes.Status400BadRequest, "The request breaks a business rule."),
+            AuthenticationFailedException => (StatusCodes.Status401Unauthorized, "Authentication failed."),
             NotFoundException => (StatusCodes.Status404NotFound, "Not found."),
             ConflictException => (StatusCodes.Status409Conflict, "Conflicting request."),
             IdempotencyKeyMismatchException => (StatusCodes.Status422UnprocessableEntity, "Idempotency-Key reused."),

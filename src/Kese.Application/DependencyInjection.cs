@@ -1,3 +1,4 @@
+using Kese.Application.Auth;
 using Kese.Application.Transfers;
 using Kese.Application.Wallets;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,7 @@ public static class DependencyInjection
     {
         services.AddScoped<WalletService>();
         services.AddScoped<TransferService>();
+        services.AddScoped<AuthService>();
         return services;
     }
 }

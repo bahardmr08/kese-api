@@ -1,6 +1,7 @@
 using Kese.Application.Abstractions;
 using Kese.Application.Common;
 using Kese.Domain.Transfers;
+using Kese.Domain.Users;
 using Kese.Domain.Wallets;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public sealed class KeseDbContext(DbContextOptions<KeseDbContext> options)
     private const int SqliteConstraint = 19;
     private const int SqliteConstraintUnique = 2067;
 
+    public DbSet<User> Users => Set<User>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
@@ -46,8 +48,10 @@ public sealed class KeseDbContext(DbContextOptions<KeseDbContext> options)
                    SqliteExtendedErrorCode: SqliteConstraintUnique
                })
         {
+            // A unique index said no: the same Idempotency-Key or the same email
+            // was saved by another request a moment earlier.
             throw new ConflictException(
-                "The same request is already being processed. Nothing was saved; retry the request.",
+                "Another request saved the same data at the same time. Nothing was saved; retry the request.",
                 ex);
         }
     }

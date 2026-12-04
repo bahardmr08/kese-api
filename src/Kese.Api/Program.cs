@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
+using Kese.Api.Authentication;
 using Kese.Api.ErrorHandling;
+using Kese.Api.OpenApi;
 using Kese.Application;
 using Kese.Infrastructure;
 using Kese.Infrastructure.Persistence;
@@ -24,25 +26,31 @@ builder.Services
         o.AllowInputFormatterExceptionMessages = false;
     });
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o =>
+{
+    o.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    o.AddOperationTransformer<AllowAnonymousOperationTransformer>();
+});
 
 // Errors are returned in the standard ProblemDetails format (RFC 9457).
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
-var connectionString = builder.Configuration.GetConnectionString("Kese")
-    ?? throw new InvalidOperationException("Connection string 'Kese' is missing.");
-
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 
+// Empty error responses (401 from a missing token, for example) also get a ProblemDetails body.
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    // The fallback policy covers every endpoint; the API description stays open in development.
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "Kese API v1"));
 
     // Development only: create or upgrade the local SQLite file at startup.
@@ -51,6 +59,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Who is calling (reads the Bearer token), then may they call this endpoint.
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 
 app.Run();

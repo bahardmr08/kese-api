@@ -12,13 +12,18 @@ public class Transfer
     public const int IdempotencyKeyMaxLength = 64;
 
     public Guid Id { get; private set; }
+
+    // The user who sent the money (the owner of the source wallet).
+    // Idempotency keys are unique per user, not across all users.
+    public Guid UserId { get; private set; }
+
     public Guid FromWalletId { get; private set; }
     public Guid ToWalletId { get; private set; }
     public decimal Amount { get; private set; }
     public Currency Currency { get; private set; }
 
-    // The key the client sent with the request. The database keeps it unique,
-    // so the same request can never create a second transfer.
+    // The key the client sent with the request. The database keeps (UserId, key)
+    // unique, so the same request can never create a second transfer.
     public string IdempotencyKey { get; private set; } = string.Empty;
 
     public DateTime CreatedAtUtc { get; private set; }
@@ -44,6 +49,7 @@ public class Transfer
         var transfer = new Transfer
         {
             Id = Guid.NewGuid(),
+            UserId = from.UserId,
             FromWalletId = from.Id,
             ToWalletId = to.Id,
             Amount = amount,

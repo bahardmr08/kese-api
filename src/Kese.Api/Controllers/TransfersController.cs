@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Kese.Api.Authentication;
 using Kese.Application.Transfers;
 using Kese.Domain.Transfers;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,7 @@ public sealed class TransfersController(TransferService transferService) : Contr
     public const string ReplayedHeader = "Idempotent-Replayed";
 
     /// <summary>
-    /// Moves money between two wallets of the same currency.
+    /// Moves money from one of the signed-in user's wallets to any wallet of the same currency.
     /// Send a new Idempotency-Key (for example a GUID) for every new transfer, and the
     /// same key when retrying: a retry returns the first result and moves no money.
     /// </summary>
@@ -32,7 +33,7 @@ public sealed class TransfersController(TransferService transferService) : Contr
         string? idempotencyKey,
         CancellationToken cancellationToken)
     {
-        var result = await transferService.CreateAsync(request, idempotencyKey!, cancellationToken);
+        var result = await transferService.CreateAsync(User.GetUserId(), request, idempotencyKey!, cancellationToken);
 
         // Same answer as the first time, plus a header that says it is a replay.
         if (result.Replayed)
@@ -41,12 +42,13 @@ public sealed class TransfersController(TransferService transferService) : Contr
         return CreatedAtAction(nameof(GetById), new { id = result.Transfer.Id }, result.Transfer);
     }
 
+    /// <summary>A transfer the signed-in user sent or received.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<TransferResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<TransferResponse>> GetById(Guid id, CancellationToken cancellationToken)
     {
-        var transfer = await transferService.GetAsync(id, cancellationToken);
+        var transfer = await transferService.GetAsync(User.GetUserId(), id, cancellationToken);
         return transfer is null ? NotFound() : Ok(transfer);
     }
 }

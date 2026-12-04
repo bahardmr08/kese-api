@@ -8,6 +8,11 @@ public class Wallet
     public const int MaxDecimalPlaces = 2;
 
     public Guid Id { get; private set; }
+
+    // The user who owns this wallet. Only they can see it, move money out of it
+    // or read its history; anyone can send money into it.
+    public Guid UserId { get; private set; }
+
     public string OwnerName { get; private set; } = string.Empty;
     public Currency Currency { get; private set; }
 
@@ -26,8 +31,11 @@ public class Wallet
     // EF Core uses this constructor when it reads a wallet back from the database.
     private Wallet() { }
 
-    public Wallet(string ownerName, Currency currency, DateTime createdAtUtc)
+    public Wallet(Guid userId, string ownerName, Currency currency, DateTime createdAtUtc)
     {
+        if (userId == Guid.Empty)
+            throw new DomainException("A wallet must belong to a user.");
+
         if (string.IsNullOrWhiteSpace(ownerName))
             throw new DomainException("Owner name is required.");
 
@@ -39,6 +47,7 @@ public class Wallet
             throw new DomainException($"Unknown currency: {currency}.");
 
         Id = Guid.NewGuid();
+        UserId = userId;
         OwnerName = ownerName;
         Currency = currency;
         Balance = 0m;

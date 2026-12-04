@@ -1,4 +1,5 @@
 using Kese.Domain.Transfers;
+using Kese.Domain.Users;
 using Kese.Domain.Wallets;
 using Kese.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,11 @@ public sealed class TransferConfiguration : IEntityTypeConfiguration<Transfer>
         builder.ToTable("Transfers");
         builder.HasKey(t => t.Id);
         builder.Property(t => t.Id).ValueGeneratedNever();
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(t => t.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Wallet>()
             .WithMany()
@@ -37,7 +43,8 @@ public sealed class TransferConfiguration : IEntityTypeConfiguration<Transfer>
         // The real guarantee behind idempotency. The service checks for the key first,
         // but two identical requests can pass that check at the same moment;
         // the database then accepts only one of them.
-        builder.HasIndex(t => t.IdempotencyKey).IsUnique();
+        // Per user: one user's key must not block or replay another user's transfer.
+        builder.HasIndex(t => new { t.UserId, t.IdempotencyKey }).IsUnique();
 
         builder.Property(t => t.CreatedAtUtc).HasConversion<UtcDateTimeConverter>();
     }
