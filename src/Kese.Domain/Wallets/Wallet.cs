@@ -12,9 +12,14 @@ public class Wallet
     public Currency Currency { get; private set; }
 
     // Money is always decimal, never double: double cannot store 0.1 exactly.
-    // The setter is private, so the balance can only change through methods
-    // of this class that check the rules (deposit/withdraw come next).
+    // The setter is private, so the balance can only change through the
+    // methods below, which check the rules first.
     public decimal Balance { get; private set; }
+
+    // Goes up by one on every balance change. The database only saves a wallet
+    // if this number is still the one we read (optimistic concurrency), so two
+    // requests that read the same balance cannot both write on top of it.
+    public int Version { get; private set; }
 
     public DateTime CreatedAtUtc { get; private set; }
 
@@ -40,24 +45,33 @@ public class Wallet
         CreatedAtUtc = createdAtUtc;
     }
 
-    public WalletTransaction Deposit(decimal amount, DateTime nowUtc)
+    public WalletTransaction Deposit(decimal amount, DateTime nowUtc) =>
+        Credit(amount, TransactionType.Deposit, transferId: null, nowUtc);
+
+    public WalletTransaction Withdraw(decimal amount, DateTime nowUtc) =>
+        Debit(amount, TransactionType.Withdrawal, transferId: null, nowUtc);
+
+    // Internal: only code inside the domain (Transfer) can move money with a transfer id.
+    internal WalletTransaction Credit(decimal amount, TransactionType type, Guid? transferId, DateTime nowUtc)
     {
         EnsureValidAmount(amount);
 
         Balance += amount;
-        return new WalletTransaction(Id, TransactionType.Deposit, amount, Balance, nowUtc);
+        Version++;
+        return new WalletTransaction(Id, type, amount, Balance, transferId, nowUtc);
     }
 
-    public WalletTransaction Withdraw(decimal amount, DateTime nowUtc)
+    internal WalletTransaction Debit(decimal amount, TransactionType type, Guid? transferId, DateTime nowUtc)
     {
         EnsureValidAmount(amount);
 
-        // Checked before anything changes: a failed withdrawal leaves the balance untouched.
+        // Checked before anything changes: a failed debit leaves the balance untouched.
         if (amount > Balance)
             throw new DomainException("Insufficient balance.");
 
         Balance -= amount;
-        return new WalletTransaction(Id, TransactionType.Withdrawal, amount, Balance, nowUtc);
+        Version++;
+        return new WalletTransaction(Id, type, amount, Balance, transferId, nowUtc);
     }
 
     private static void EnsureValidAmount(decimal amount)

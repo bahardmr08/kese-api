@@ -25,6 +25,11 @@ public sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
 
         builder.Property(w => w.Balance).HasPrecision(18, 2);
 
+        // Every UPDATE becomes "... WHERE Id = @id AND Version = @versionWeRead".
+        // If another request saved first, no row matches and EF throws
+        // DbUpdateConcurrencyException instead of overwriting its balance.
+        builder.Property(w => w.Version).IsConcurrencyToken();
+
         builder.Property(w => w.CreatedAtUtc).HasConversion<UtcDateTimeConverter>();
     }
 }

@@ -152,6 +152,21 @@ public class WalletTests
     }
 
     [Fact]
+    public void Version_goes_up_on_every_balance_change_only()
+    {
+        var wallet = NewWallet();
+        Assert.Equal(0, wallet.Version);
+
+        wallet.Deposit(100m, Now);
+        wallet.Withdraw(10m, Now);
+        Assert.Equal(2, wallet.Version);
+
+        // A rejected withdrawal changes nothing, not even the version.
+        Assert.Throws<DomainException>(() => wallet.Withdraw(1000m, Now));
+        Assert.Equal(2, wallet.Version);
+    }
+
+    [Fact]
     public void Balance_after_follows_every_step()
     {
         var wallet = NewWallet();

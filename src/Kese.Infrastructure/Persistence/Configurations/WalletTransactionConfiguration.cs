@@ -1,3 +1,4 @@
+using Kese.Domain.Transfers;
 using Kese.Domain.Wallets;
 using Kese.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,11 @@ public sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<Wa
         builder.HasOne<Wallet>()
             .WithMany()
             .HasForeignKey(t => t.WalletId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Transfer>()
+            .WithMany()
+            .HasForeignKey(t => t.TransferId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(t => t.Type)
