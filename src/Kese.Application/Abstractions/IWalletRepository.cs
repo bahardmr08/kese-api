@@ -7,7 +7,16 @@ namespace Kese.Application.Abstractions;
 public interface IWalletRepository
 {
     void Add(Wallet wallet);
+
+    /// <summary>Any wallet, whoever owns it. Only for the receiving side of a transfer.</summary>
     Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
-    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
-    Task<IReadOnlyList<Wallet>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The wallet only if it belongs to this user. Someone else's wallet comes back
+    /// as null, exactly like a wallet that does not exist.
+    /// </summary>
+    Task<Wallet?> GetOwnedAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+
+    Task<bool> IsOwnedAsync(Guid id, Guid userId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Wallet>> ListByUserAsync(Guid userId, CancellationToken cancellationToken);
 }

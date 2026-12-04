@@ -1,3 +1,4 @@
+using Kese.Domain.Users;
 using Kese.Domain.Wallets;
 using Kese.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,13 @@ public sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
         builder.ToTable("Wallets");
         builder.HasKey(w => w.Id);
         builder.Property(w => w.Id).ValueGeneratedNever();
+
+        // Every wallet belongs to a user. The foreign key also gives an index on UserId,
+        // which "list my wallets" uses.
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(w => w.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(w => w.OwnerName)
             .HasMaxLength(Wallet.OwnerNameMaxLength)

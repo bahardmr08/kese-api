@@ -1,6 +1,6 @@
 # Kese — Dijital Cüzdan API'si
 
-Kullanıcıların cüzdan açıp para yükleyebildiği, birbirine para gönderebildiği ve işlem geçmişini görebildiği bir REST API.
+Kullanıcıların kayıt olup giriş yaptığı, cüzdan açıp para yükleyebildiği, birbirine para gönderebildiği ve işlem geçmişini görebildiği bir REST API. Herkes yalnız kendi cüzdanlarını görür.
 Amaç, para taşıyan bir sistemin temel kurallarını doğru uygulamak: tutarlar `decimal`, transferler tek transaction içinde, aynı istek iki kez gelirse para iki kez gitmez.
 
 ## Teknolojiler
@@ -8,6 +8,7 @@ Amaç, para taşıyan bir sistemin temel kurallarını doğru uygulamak: tutarla
 - .NET 10, ASP.NET Core Web API (controller tabanlı)
 - Entity Framework Core 10 + SQLite, migration'lar
 - OpenAPI + Swagger UI
+- JWT Bearer ile kimlik doğrulama; şifreler ASP.NET Core Identity'nin `PasswordHasher`'ı ile (PBKDF2) saklanır
 - Hata cevapları ProblemDetails (RFC 9457) biçiminde
 
 ## Mimari
@@ -15,21 +16,27 @@ Amaç, para taşıyan bir sistemin temel kurallarını doğru uygulamak: tutarla
 Clean Architecture; bağımlılıklar yalnız içe doğru:
 
 ```
-Kese.Api            → HTTP: controller'lar, hata yakalama, başlangıç ayarları
-Kese.Application    → iş akışları (WalletService, TransferService), repository arayüzleri, DTO'lar
-Kese.Infrastructure → EF Core, SQLite, repository uygulamaları
-Kese.Domain         → varlıklar ve iş kuralları (Wallet, Transfer); hiçbir katmana bağlı değil
+Kese.Api            → HTTP: controller'lar, JWT doğrulaması, hata yakalama, başlangıç ayarları
+Kese.Application    → iş akışları (AuthService, WalletService, TransferService), arayüzler, DTO'lar
+Kese.Infrastructure → EF Core, SQLite, repository'ler, token üretimi, şifre hash'leme
+Kese.Domain         → varlıklar ve iş kuralları (User, Wallet, Transfer); hiçbir katmana bağlı değil
 ```
 
 ## Çalıştırma
 
 ```bash
 dotnet tool restore
+
+# Token imza anahtarı repoda yok. Geliştirmede user-secrets'a bir kez yazılır:
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/Kese.Api
+
 dotnet run --project src/Kese.Api
 ```
 
-Swagger arayüzü: http://localhost:5192/swagger
-Veritabanı (`kese.db`) geliştirme ortamında ilk açılışta kendiliğinden oluşur.
+Anahtar yoksa ya da 32 bayttan kısaysa uygulama açılmaz ve sebebini yazar. Geliştirme dışındaki ortamlarda anahtar `Jwt__SigningKey` ortam değişkeniyle verilir.
+
+Swagger arayüzü: http://localhost:5192/swagger — önce `register` ve `login`, sonra dönen `accessToken`'ı **Authorize** düğmesine yapıştırın.
+Veritabanı (`kese.db`) geliştirme ortamında ilk açılışta kendiliğinden oluşur. Kullanıcılardan önce (4. adımdan önce) oluşturulmuş bir yerel `kese.db` varsa silin: o sürümdeki cüzdanların sahibi olmadığı için yeni şemaya taşınamazlar.
 
 Testler (unit testler domain kurallarını, integration testler gerçek bir SQLite veritabanı üzerinde transaction, eşzamanlılık ve idempotency'yi sınar):
 
@@ -39,16 +46,21 @@ dotnet test
 
 ## Uç noktalar
 
+`register` ve `login` dışındaki her uç nokta `Authorization: Bearer <token>` başlığı ister.
+
 | Metot | Yol | Açıklama |
 |---|---|---|
+| POST | `/api/auth/register` | Kayıt (`email`, `password`: en az 8 karakter) |
+| POST | `/api/auth/login` | Giriş; `accessToken` (60 dakika geçerli) döner |
+| GET | `/api/auth/me` | Giriş yapmış kullanıcı |
 | POST | `/api/wallets` | Cüzdan aç (`ownerName`, `currency`: TRY, USD, EUR) |
-| GET | `/api/wallets` | Cüzdanları listele |
+| GET | `/api/wallets` | Kendi cüzdanlarını listele |
 | GET | `/api/wallets/{id}` | Tek cüzdan |
 | POST | `/api/wallets/{id}/deposit` | Para yükle (`amount`) |
 | POST | `/api/wallets/{id}/withdraw` | Para çek (`amount`); bakiye yetmezse 400 |
 | GET | `/api/wallets/{id}/transactions?page=1&pageSize=20` | İşlem geçmişi, en yeniden eskiye |
-| POST | `/api/transfers` | Transfer (`fromWalletId`, `toWalletId`, `amount`); `Idempotency-Key` başlığı zorunlu |
-| GET | `/api/transfers/{id}` | Tek transfer |
+| POST | `/api/transfers` | Kendi cüzdanından herhangi bir cüzdana transfer (`fromWalletId`, `toWalletId`, `amount`); `Idempotency-Key` başlığı zorunlu |
+| GET | `/api/transfers/{id}` | Gönderdiğin ya da aldığın bir transfer |
 
 ## İş kuralları
 
@@ -56,7 +68,7 @@ dotnet test
 - Bakiye hiçbir zaman eksiye düşmez; başarısız bir işlem bakiyeye de geçmişe de dokunmaz.
 - Her bakiye değişikliği bir işlem kaydı üretir ve ikisi aynı veritabanı transaction'ında yazılır.
 - Her işlem kaydı, işlemden sonraki bakiyeyi (`balanceAfter`) taşır; geçmiş bakiyenin nasıl oluştuğunu açıklar.
-- Transfer yalnız aynı para birimindeki iki farklı cüzdan arasında yapılır.
+- Transfer yalnız aynı para birimindeki iki farklı cüzdan arasında yapılır; para yalnız kendi cüzdanından çıkar, herhangi bir cüzdana gidebilir.
 
 ## Transfer: transaction, idempotency, eşzamanlılık
 
@@ -72,13 +84,26 @@ dotnet test
 
 **Eşzamanlılık.** İki istek aynı cüzdanın bakiyesini aynı anda okuyup değiştirmeye çalışırsa (ör. 100 TL'den aynı anda iki kez 80 TL çekmek) ikisi de başarılı olamaz. Her cüzdanın bir `Version` sütunu var ve güncelleme `WHERE Version = <okunan>` ile yapılır (optimistic concurrency). Geç kalan istek hiçbir şey kaydetmeden 409 alır ve güvenle tekrar denenebilir; transferde aynı `Idempotency-Key` ile.
 
+## Kimlik doğrulama ve yetki
+
+- **Kayıt ve giriş:** Şifre hiçbir yerde düz metin olarak durmaz; her şifre için rastgele tuz (salt) kullanan, bilerek yavaş bir hash (PBKDF2) saklanır. Hazır, denenmiş bir hasher kullanıldı; kriptografi elle yazılmadı.
+- **Yanlış e-posta ile yanlış şifre aynı cevabı alır** (401, aynı mesaj). Kullanıcı yoksa da sahte bir hash ile aynı kontrol yapılır, böylece cevap süresinden de hangi e-postaların kayıtlı olduğu anlaşılmaz.
+- **Token:** Giriş 60 dakika geçerli, imzalı bir JWT döner. İçinde kullanıcının kimliği (`sub`) var; API her istekte imzayı, süreyi, issuer ve audience'ı kontrol eder ve yalnız HMAC-SHA256 imzayı kabul eder (`alg: none` gibi token'lar reddedilir).
+- **Varsayılan olarak kapalı:** Her uç nokta token ister; açık olanlar (`register`, `login`) tek tek `[AllowAnonymous]` ile işaretlenir. Yeni bir uç nokta yanlışlıkla açık kalamaz.
+- **Başkasının cüzdanı 404 döner, 403 değil:** 403 "böyle bir cüzdan var ama senin değil" demek olurdu.
+- **Idempotency key'ler kullanıcı başına:** İki farklı kullanıcının aynı anahtarı göndermesi birbirini etkilemez.
+- **İmza anahtarı repoda yok:** geliştirmede user-secrets, diğer ortamlarda ortam değişkeni.
+
+Bilerek kapsam dışında bırakılanlar: refresh token, token iptali (logout), giriş denemelerine hız sınırı (rate limiting).
+
 ## Hata kodları
 
 | Kod | Ne zaman |
 |---|---|
 | 400 | Geçersiz istek ya da iş kuralı ihlali (eksik alan, geçersiz tutar, yetersiz bakiye, farklı para birimi) |
-| 404 | Cüzdan ya da transfer bulunamadı |
-| 409 | Aynı cüzdan ya da aynı anahtar başka bir istekle aynı anda değişti; hiçbir şey kaydedilmedi, tekrar denenebilir |
+| 401 | Token yok, geçersiz ya da süresi dolmuş; ya da giriş bilgileri yanlış |
+| 404 | Cüzdan ya da transfer bulunamadı (ya da başka bir kullanıcıya ait) |
+| 409 | E-posta zaten kayıtlı; ya da aynı cüzdan / aynı anahtar başka bir istekle aynı anda değişti (hiçbir şey kaydedilmedi, tekrar denenebilir) |
 | 422 | `Idempotency-Key` daha önce farklı bir transfer için kullanılmış |
 
 ## Yol haritası
@@ -86,5 +111,5 @@ dotnet test
 - [x] Cüzdan açma ve listeleme, katmanlı yapı, Swagger
 - [x] Para yükleme ve çekme, işlem geçmişi, unit testler
 - [x] Cüzdanlar arası transfer: transaction, idempotency key, eşzamanlı istekler
-- [ ] JWT ile kimlik doğrulama: herkes yalnız kendi cüzdanını görür
+- [x] JWT ile kimlik doğrulama: herkes yalnız kendi cüzdanını görür
 - [ ] Integration testler ve GitHub Actions ile CI

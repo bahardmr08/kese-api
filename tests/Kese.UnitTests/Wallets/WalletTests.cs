@@ -6,10 +6,11 @@ namespace Kese.UnitTests.Wallets;
 public class WalletTests
 {
     private static readonly DateTime Now = new(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid UserId = Guid.NewGuid();
 
     public static TheoryData<decimal> NonPositiveAmounts => new() { 0m, -1m, -0.01m };
 
-    private static Wallet NewWallet() => new("Bahar Demir", Currency.TRY, Now);
+    private static Wallet NewWallet() => new(UserId, "Bahar Demir", Currency.TRY, Now);
 
     // --- Creating a wallet ---
 
@@ -21,12 +22,19 @@ public class WalletTests
         Assert.Equal(0m, wallet.Balance);
         Assert.Equal(Currency.TRY, wallet.Currency);
         Assert.NotEqual(Guid.Empty, wallet.Id);
+        Assert.Equal(UserId, wallet.UserId);
+    }
+
+    [Fact]
+    public void Wallet_without_an_owner_is_rejected()
+    {
+        Assert.Throws<DomainException>(() => new Wallet(Guid.Empty, "Bahar Demir", Currency.TRY, Now));
     }
 
     [Fact]
     public void Owner_name_is_trimmed()
     {
-        var wallet = new Wallet("  Bahar Demir  ", Currency.USD, Now);
+        var wallet = new Wallet(UserId, "  Bahar Demir  ", Currency.USD, Now);
 
         Assert.Equal("Bahar Demir", wallet.OwnerName);
     }
@@ -36,7 +44,7 @@ public class WalletTests
     [InlineData("   ")]
     public void Blank_owner_name_is_rejected(string ownerName)
     {
-        Assert.Throws<DomainException>(() => new Wallet(ownerName, Currency.TRY, Now));
+        Assert.Throws<DomainException>(() => new Wallet(UserId, ownerName, Currency.TRY, Now));
     }
 
     [Fact]
@@ -44,13 +52,13 @@ public class WalletTests
     {
         var tooLong = new string('a', Wallet.OwnerNameMaxLength + 1);
 
-        Assert.Throws<DomainException>(() => new Wallet(tooLong, Currency.TRY, Now));
+        Assert.Throws<DomainException>(() => new Wallet(UserId, tooLong, Currency.TRY, Now));
     }
 
     [Fact]
     public void Unknown_currency_is_rejected()
     {
-        Assert.Throws<DomainException>(() => new Wallet("Bahar", (Currency)99, Now));
+        Assert.Throws<DomainException>(() => new Wallet(UserId, "Bahar", (Currency)99, Now));
     }
 
     // --- Deposit ---
