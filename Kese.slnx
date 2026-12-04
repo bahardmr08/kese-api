@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kese.Api/Kese.Api.csproj" />
+    <Project Path="src/Kese.Application/Kese.Application.csproj" />
+    <Project Path="src/Kese.Domain/Kese.Domain.csproj" />
+    <Project Path="src/Kese.Infrastructure/Kese.Infrastructure.csproj" />
+  </Folder>
+</Solution>

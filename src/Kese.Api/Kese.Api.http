@@ -1,0 +1,24 @@
+@host = http://localhost:5192
+
+### Create a wallet
+POST {{host}}/api/wallets
+Content-Type: application/json
+
+{
+  "ownerName": "Bahar Demir",
+  "currency": "TRY"
+}
+
+### List wallets
+GET {{host}}/api/wallets
+
+### Get one wallet (paste an id from the list)
+GET {{host}}/api/wallets/00000000-0000-0000-0000-000000000000
+
+### Missing currency -> 400
+POST {{host}}/api/wallets
+Content-Type: application/json
+
+{
+  "ownerName": "Bahar Demir"
+}
