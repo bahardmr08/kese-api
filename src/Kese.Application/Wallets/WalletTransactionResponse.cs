@@ -8,6 +8,7 @@ public sealed record WalletTransactionResponse(
     TransactionType Type,
     decimal Amount,
     decimal BalanceAfter,
+    Guid? TransferId,
     DateTime CreatedAtUtc)
 {
     public static WalletTransactionResponse From(WalletTransaction transaction) => new(
@@ -16,5 +17,6 @@ public sealed record WalletTransactionResponse(
         transaction.Type,
         transaction.Amount,
         transaction.BalanceAfter,
+        transaction.TransferId,
         transaction.CreatedAtUtc);
 }

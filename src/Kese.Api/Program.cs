@@ -28,7 +28,7 @@ builder.Services.AddOpenApi();
 
 // Errors are returned in the standard ProblemDetails format (RFC 9457).
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 var connectionString = builder.Configuration.GetConnectionString("Kese")
     ?? throw new InvalidOperationException("Connection string 'Kese' is missing.");

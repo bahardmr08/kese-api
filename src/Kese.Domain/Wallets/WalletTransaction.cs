@@ -16,6 +16,9 @@ public class WalletTransaction
     // The wallet balance right after this transaction.
     public decimal BalanceAfter { get; private set; }
 
+    // Set for TransferOut / TransferIn lines: both sides of a transfer share it.
+    public Guid? TransferId { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     private WalletTransaction() { }
@@ -27,6 +30,7 @@ public class WalletTransaction
         TransactionType type,
         decimal amount,
         decimal balanceAfter,
+        Guid? transferId,
         DateTime createdAtUtc)
     {
         Id = Guid.NewGuid();
@@ -34,6 +38,7 @@ public class WalletTransaction
         Type = type;
         Amount = amount;
         BalanceAfter = balanceAfter;
+        TransferId = transferId;
         CreatedAtUtc = createdAtUtc;
     }
 }
