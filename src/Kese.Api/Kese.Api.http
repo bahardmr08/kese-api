@@ -15,6 +15,25 @@ GET {{host}}/api/wallets
 ### Get one wallet (paste an id from the list)
 GET {{host}}/api/wallets/00000000-0000-0000-0000-000000000000
 
+### Deposit (paste a wallet id)
+POST {{host}}/api/wallets/00000000-0000-0000-0000-000000000000/deposit
+Content-Type: application/json
+
+{
+  "amount": 100.50
+}
+
+### Withdraw
+POST {{host}}/api/wallets/00000000-0000-0000-0000-000000000000/withdraw
+Content-Type: application/json
+
+{
+  "amount": 30
+}
+
+### History, newest first
+GET {{host}}/api/wallets/00000000-0000-0000-0000-000000000000/transactions?page=1&pageSize=20
+
 ### Missing currency -> 400
 POST {{host}}/api/wallets
 Content-Type: application/json

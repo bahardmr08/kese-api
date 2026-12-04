@@ -1,4 +1,5 @@
 using Kese.Domain.Wallets;
+using Kese.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,9 +25,6 @@ public sealed class WalletConfiguration : IEntityTypeConfiguration<Wallet>
 
         builder.Property(w => w.Balance).HasPrecision(18, 2);
 
-        // SQLite has no date type and forgets that the value was UTC.
-        // Mark it as UTC again when reading, so the API returns "...Z".
-        builder.Property(w => w.CreatedAtUtc)
-            .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        builder.Property(w => w.CreatedAtUtc).HasConversion<UtcDateTimeConverter>();
     }
 }
