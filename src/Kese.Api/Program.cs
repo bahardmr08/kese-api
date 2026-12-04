@@ -8,11 +8,21 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services
-    .AddControllers()
+    // Without this, invalid JSON also reports a confusing "The request field is required."
+    // An empty body is still rejected by [ApiController], and every DTO field marks
+    // its own [Required] explicitly.
+    .AddControllers(o => o.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true)
     // Enums travel as text in JSON: "TRY", not 0. Numbers are rejected,
     // otherwise "currency": 1 would quietly open a USD wallet.
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
-        new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false)));
+    .AddJsonOptions(o =>
+    {
+        o.JsonSerializerOptions.Converters.Add(
+            new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
+
+        // Invalid JSON gets a generic message instead of the parser's own text,
+        // which contains internal type names (Kese.Domain.Wallets.Currency, ...).
+        o.AllowInputFormatterExceptionMessages = false;
+    });
 
 builder.Services.AddOpenApi();
 
