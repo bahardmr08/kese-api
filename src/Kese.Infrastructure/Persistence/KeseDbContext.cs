@@ -8,6 +8,7 @@ public sealed class KeseDbContext(DbContextOptions<KeseDbContext> options)
     : DbContext(options), IUnitOfWork
 {
     public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

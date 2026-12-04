@@ -5,4 +5,7 @@
     <Project Path="src/Kese.Domain/Kese.Domain.csproj" />
     <Project Path="src/Kese.Infrastructure/Kese.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kese.UnitTests/Kese.UnitTests.csproj" />
+  </Folder>
 </Solution>

@@ -5,6 +5,7 @@ namespace Kese.Domain.Wallets;
 public class Wallet
 {
     public const int OwnerNameMaxLength = 100;
+    public const int MaxDecimalPlaces = 2;
 
     public Guid Id { get; private set; }
     public string OwnerName { get; private set; } = string.Empty;
@@ -37,5 +38,35 @@ public class Wallet
         Currency = currency;
         Balance = 0m;
         CreatedAtUtc = createdAtUtc;
+    }
+
+    public WalletTransaction Deposit(decimal amount, DateTime nowUtc)
+    {
+        EnsureValidAmount(amount);
+
+        Balance += amount;
+        return new WalletTransaction(Id, TransactionType.Deposit, amount, Balance, nowUtc);
+    }
+
+    public WalletTransaction Withdraw(decimal amount, DateTime nowUtc)
+    {
+        EnsureValidAmount(amount);
+
+        // Checked before anything changes: a failed withdrawal leaves the balance untouched.
+        if (amount > Balance)
+            throw new DomainException("Insufficient balance.");
+
+        Balance -= amount;
+        return new WalletTransaction(Id, TransactionType.Withdrawal, amount, Balance, nowUtc);
+    }
+
+    private static void EnsureValidAmount(decimal amount)
+    {
+        if (amount <= 0)
+            throw new DomainException("Amount must be greater than zero.");
+
+        // 10.005 is not a real amount of money: kuruş has two digits.
+        if (decimal.Round(amount, MaxDecimalPlaces) != amount)
+            throw new DomainException($"Amount can have at most {MaxDecimalPlaces} decimal places.");
     }
 }

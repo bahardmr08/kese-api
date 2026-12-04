@@ -8,5 +8,6 @@ public interface IWalletRepository
 {
     void Add(Wallet wallet);
     Task<Wallet?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
     Task<IReadOnlyList<Wallet>> ListAsync(CancellationToken cancellationToken);
 }

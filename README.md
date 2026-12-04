@@ -31,6 +31,12 @@ dotnet run --project src/Kese.Api
 Swagger arayüzü: http://localhost:5192/swagger
 Veritabanı (`kese.db`) geliştirme ortamında ilk açılışta kendiliğinden oluşur.
 
+Testler:
+
+```bash
+dotnet test
+```
+
 ## Uç noktalar
 
 | Metot | Yol | Açıklama |
@@ -38,11 +44,21 @@ Veritabanı (`kese.db`) geliştirme ortamında ilk açılışta kendiliğinden o
 | POST | `/api/wallets` | Cüzdan aç (`ownerName`, `currency`: TRY, USD, EUR) |
 | GET | `/api/wallets` | Cüzdanları listele |
 | GET | `/api/wallets/{id}` | Tek cüzdan |
+| POST | `/api/wallets/{id}/deposit` | Para yükle (`amount`) |
+| POST | `/api/wallets/{id}/withdraw` | Para çek (`amount`); bakiye yetmezse 400 |
+| GET | `/api/wallets/{id}/transactions?page=1&pageSize=20` | İşlem geçmişi, en yeniden eskiye |
+
+## İş kuralları
+
+- Tutar sıfırdan büyük olmalı ve en fazla 2 ondalık basamak taşıyabilir (`10.005` reddedilir).
+- Bakiye hiçbir zaman eksiye düşmez; başarısız bir işlem bakiyeye de geçmişe de dokunmaz.
+- Her bakiye değişikliği bir işlem kaydı üretir ve ikisi aynı veritabanı transaction'ında yazılır.
+- Her işlem kaydı, işlemden sonraki bakiyeyi (`balanceAfter`) taşır; geçmiş bakiyenin nasıl oluştuğunu açıklar.
 
 ## Yol haritası
 
 - [x] Cüzdan açma ve listeleme, katmanlı yapı, Swagger
-- [ ] Para yükleme ve çekme, işlem geçmişi, unit testler
+- [x] Para yükleme ve çekme, işlem geçmişi, unit testler
 - [ ] Cüzdanlar arası transfer: transaction, idempotency key, eşzamanlı istekler
 - [ ] JWT ile kimlik doğrulama: herkes yalnız kendi cüzdanını görür
 - [ ] Integration testler ve GitHub Actions ile CI

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using Kese.Application.Common;
 using Kese.Application.Wallets;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,4 +35,45 @@ public sealed class WalletsController(WalletService walletService) : ControllerB
     [ProducesResponseType<IReadOnlyList<WalletResponse>>(StatusCodes.Status200OK)]
     public async Task<IReadOnlyList<WalletResponse>> List(CancellationToken cancellationToken) =>
         await walletService.ListAsync(cancellationToken);
+
+    [HttpPost("{id:guid}/deposit")]
+    [ProducesResponseType<WalletTransactionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<WalletTransactionResponse>> Deposit(
+        Guid id,
+        AmountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var transaction = await walletService.DepositAsync(id, request, cancellationToken);
+        return transaction is null ? NotFound() : Ok(transaction);
+    }
+
+    [HttpPost("{id:guid}/withdraw")]
+    [ProducesResponseType<WalletTransactionResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<WalletTransactionResponse>> Withdraw(
+        Guid id,
+        AmountRequest request,
+        CancellationToken cancellationToken)
+    {
+        var transaction = await walletService.WithdrawAsync(id, request, cancellationToken);
+        return transaction is null ? NotFound() : Ok(transaction);
+    }
+
+    [HttpGet("{id:guid}/transactions")]
+    [ProducesResponseType<PagedResponse<WalletTransactionResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PagedResponse<WalletTransactionResponse>>> Transactions(
+        Guid id,
+        // Limits keep a single request small and stop (page - 1) * pageSize from overflowing.
+        [FromQuery, Range(1, 1_000_000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var history = await walletService.GetTransactionsAsync(id, page, pageSize, cancellationToken);
+        return history is null ? NotFound() : Ok(history);
+    }
 }

@@ -14,6 +14,7 @@ public static class DependencyInjection
         // One DbContext per request; the unit of work is that same instance.
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<KeseDbContext>());
         services.AddScoped<IWalletRepository, WalletRepository>();
+        services.AddScoped<IWalletTransactionRepository, WalletTransactionRepository>();
 
         services.AddSingleton(TimeProvider.System);
         return services;
