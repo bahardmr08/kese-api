@@ -29,8 +29,14 @@ public static class AuthenticationSetup
                     ValidAudience = jwt.Audience,
                     IssuerSigningKey = jwt.CreateSigningKey(),
 
-                    // Only the algorithm we sign with. A token that claims another
-                    // algorithm (for example "none") is rejected.
+                    // This is what rejects an unsigned token ("alg": "none"). It is the default,
+                    // written out so nobody removes it: ValidAlgorithms below does NOT block "none",
+                    // it only checks tokens that carry a signature (measured: with this set to
+                    // false, an unsigned token was accepted).
+                    RequireSignedTokens = true,
+
+                    // Only the algorithm we sign with. A token signed with another one
+                    // (HS384, RS256, ...) is rejected even when its signature is valid.
                     ValidAlgorithms = [SecurityAlgorithms.HmacSha256]
                     // Issuer, audience, lifetime and signature are validated by default.
                 };

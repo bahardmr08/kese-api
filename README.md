@@ -1,5 +1,7 @@
 # Kese — Dijital Cüzdan API'si
 
+[![CI](https://github.com/bahardmr08/kese-api/actions/workflows/ci.yml/badge.svg)](https://github.com/bahardmr08/kese-api/actions/workflows/ci.yml)
+
 Kullanıcıların kayıt olup giriş yaptığı, cüzdan açıp para yükleyebildiği, birbirine para gönderebildiği ve işlem geçmişini görebildiği bir REST API. Herkes yalnız kendi cüzdanlarını görür.
 Amaç, para taşıyan bir sistemin temel kurallarını doğru uygulamak: tutarlar `decimal`, transferler tek transaction içinde, aynı istek iki kez gelirse para iki kez gitmez.
 
@@ -10,6 +12,8 @@ Amaç, para taşıyan bir sistemin temel kurallarını doğru uygulamak: tutarla
 - OpenAPI + Swagger UI
 - JWT Bearer ile kimlik doğrulama; şifreler ASP.NET Core Identity'nin `PasswordHasher`'ı ile (PBKDF2) saklanır
 - Hata cevapları ProblemDetails (RFC 9457) biçiminde
+- xUnit ile unit, integration ve uçtan uca API testleri (`WebApplicationFactory`)
+- GitHub Actions ile CI: her push ve pull request'te derleme ve tüm testler
 
 ## Mimari
 
@@ -38,11 +42,23 @@ Anahtar yoksa ya da 32 bayttan kısaysa uygulama açılmaz ve sebebini yazar. Ge
 Swagger arayüzü: http://localhost:5192/swagger — önce `register` ve `login`, sonra dönen `accessToken`'ı **Authorize** düğmesine yapıştırın.
 Veritabanı (`kese.db`) geliştirme ortamında ilk açılışta kendiliğinden oluşur. Kullanıcılardan önce (4. adımdan önce) oluşturulmuş bir yerel `kese.db` varsa silin: o sürümdeki cüzdanların sahibi olmadığı için yeni şemaya taşınamazlar.
 
-Testler (unit testler domain kurallarını, integration testler gerçek bir SQLite veritabanı üzerinde transaction, eşzamanlılık ve idempotency'yi sınar):
+## Testler
 
 ```bash
 dotnet test
 ```
+
+Üç katman, her biri bir alttakinin göremediğini sınar:
+
+| Proje | Ne sınar |
+|---|---|
+| `Kese.UnitTests` | Domain kuralları (tutar, bakiye, para birimi), token üretimi ve şifre hash'leme; veritabanı yok |
+| `Kese.IntegrationTests` | Servisler gerçek bir SQLite veritabanıyla: transaction, idempotency, eşzamanlı yazma, sahiplik |
+| `Kese.ApiTests` | Uygulamanın tamamı HTTP üzerinden: yönlendirme, JWT doğrulaması, model doğrulama, hata kodları, başlıklar, JSON biçimi |
+
+API testleri uygulamayı `WebApplicationFactory` ile bellekte, production'daki `Program.cs`'le başlatır; her test sınıfı geçici bir SQLite dosyası ve yalnız testlere ait bir imza anahtarı kullanır. Bu yüzden CI'da hiçbir gizli bilgi gerekmez ve geliştiricinin `kese.db`'sine dokunulmaz.
+
+Testlerin hatayı gerçekten yakaladığı, uygulama bilerek bozularak denendi. Örnekler: varsayılan "token zorunlu" kuralı kaldırılınca, başkasının cüzdanından para çıkışına izin verilince, `Version` kontrolü kapatılınca (100 TL'lik cüzdandan aynı anda gönderilen 30'ar TL'lik 10 transferin onu da başarılı oluyor) ya da imzasız token kabul edilince ilgili testler kırmızıya döner.
 
 ## Uç noktalar
 
@@ -88,7 +104,7 @@ dotnet test
 
 - **Kayıt ve giriş:** Şifre hiçbir yerde düz metin olarak durmaz; her şifre için rastgele tuz (salt) kullanan, bilerek yavaş bir hash (PBKDF2) saklanır. Hazır, denenmiş bir hasher kullanıldı; kriptografi elle yazılmadı.
 - **Yanlış e-posta ile yanlış şifre aynı cevabı alır** (401, aynı mesaj). Kullanıcı yoksa da sahte bir hash ile aynı kontrol yapılır, böylece cevap süresinden de hangi e-postaların kayıtlı olduğu anlaşılmaz.
-- **Token:** Giriş 60 dakika geçerli, imzalı bir JWT döner. İçinde kullanıcının kimliği (`sub`) var; API her istekte imzayı, süreyi, issuer ve audience'ı kontrol eder ve yalnız HMAC-SHA256 imzayı kabul eder (`alg: none` gibi token'lar reddedilir).
+- **Token:** Giriş 60 dakika geçerli, imzalı bir JWT döner. İçinde kullanıcının kimliği (`sub`) var; API her istekte imzayı, süreyi, issuer ve audience'ı kontrol eder. İmzasız token'lar (`alg: none`) reddedilir, imzalı olanlarda yalnız HMAC-SHA256 kabul edilir. Bunlar iki ayrı ayardır (`RequireSignedTokens`, `ValidAlgorithms`) ve testlerle ayrı ayrı sınanır.
 - **Varsayılan olarak kapalı:** Her uç nokta token ister; açık olanlar (`register`, `login`) tek tek `[AllowAnonymous]` ile işaretlenir. Yeni bir uç nokta yanlışlıkla açık kalamaz.
 - **Başkasının cüzdanı 404 döner, 403 değil:** 403 "böyle bir cüzdan var ama senin değil" demek olurdu.
 - **Idempotency key'ler kullanıcı başına:** İki farklı kullanıcının aynı anahtarı göndermesi birbirini etkilemez.
@@ -112,4 +128,4 @@ Bilerek kapsam dışında bırakılanlar: refresh token, token iptali (logout), 
 - [x] Para yükleme ve çekme, işlem geçmişi, unit testler
 - [x] Cüzdanlar arası transfer: transaction, idempotency key, eşzamanlı istekler
 - [x] JWT ile kimlik doğrulama: herkes yalnız kendi cüzdanını görür
-- [ ] Integration testler ve GitHub Actions ile CI
+- [x] Uçtan uca API testleri (`WebApplicationFactory`) ve GitHub Actions ile CI
